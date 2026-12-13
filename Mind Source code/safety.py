@@ -312,15 +312,25 @@ def is_official_domain(url: str) -> bool:
     """Check if a URL belongs to an official Venice domain."""
     try:
         parsed = urlparse(url if "://" in url else f"https://{url}")
-        host = (parsed.hostname or "").lower().lstrip("www.")
-        # Exact domain match
-        if host in OFFICIAL_DOMAINS or f"www.{host}" in OFFICIAL_DOMAINS:
-            return True
-        # Path-based matches (for social links like x.com/venice_ai)
-        full = f"{host}{parsed.path}".rstrip("/").lower()
+        host = (parsed.hostname or "").lower()
+        if host.startswith("www."):
+            host = host[4:]
+        path = (parsed.path or "").rstrip("/").lower()
         for official in OFFICIAL_DOMAINS:
-            if full.startswith(official):
-                return True
+            if "/" in official:
+                official_host, official_path = official.split("/", 1)
+                if host == official_host and (
+                    path == f"/{official_path}"
+                    or path.startswith(f"/{official_path}/")
+                ):
+                    return True
+            else:
+                official_host = official[4:] if official.startswith("www.") else official
+                if host == official_host or host.endswith(f".{official_host}"):
+                    # Only trust subdomains of venice.ai itself, not of
+                    # third-party domains listed as safe.
+                    if host == official_host or official_host == "venice.ai":
+                        return True
         return False
     except Exception:
         return False
